@@ -33,7 +33,10 @@ type CanvasEditorProps = {
  * new mount (the page keys this component by the file the host handed over).
  */
 export const CanvasEditor: React.FC<CanvasEditorProps> = ({ file, theme, locale, onSession, onChange, onUnsupported }) => {
-  const [parsed] = React.useState(() => openExcalidrawDocument(file.content, excalidrawFormatForPath(file.name)));
+  const initialContent = file.encoding === 'text' ? file.content : '';
+  const [parsed] = React.useState(() =>
+    file.encoding === 'text' ? openExcalidrawDocument(file.content, excalidrawFormatForPath(file.name)) : null,
+  );
   const initialVersion = parsed ? excalidrawSceneSignature(parsed.scene.elements, parsed.scene.appState) : null;
   const [tracker] = React.useState(() => createFileSaveTracker(initialVersion));
   const liveSceneRef = React.useRef<LiveScene | null>(null);
@@ -63,7 +66,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({ file, theme, locale,
     onSession({
       snapshot: () => {
         const scene = liveSceneRef.current;
-        if (!scene) return { content: file.content, version: initialVersion };
+        if (!scene) return { content: initialContent, version: initialVersion };
         return {
           content: serializeExcalidrawDocument(parsed.container, scene),
           version: excalidrawSceneSignature(scene.elements, scene.appState),
@@ -72,7 +75,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({ file, theme, locale,
       markSaved: (version) => report({ dirty: tracker.markSaved(version), edited: false }),
     });
     return () => onSession(null);
-  }, [file.content, initialVersion, onSession, parsed, report, tracker]);
+  }, [initialContent, initialVersion, onSession, parsed, report, tracker]);
 
   const handleChange = React.useCallback(
     (elements: readonly OrderedExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
