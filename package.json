@@ -1,6 +1,6 @@
 {
   "name": "openchamber-excalidraw",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Draw in .excalidraw and Obsidian .excalidraw.md files right in OpenChamber's Files view",
   "private": true,
   "type": "module",
@@ -31,7 +31,7 @@
       "blocks": [
         {
           "name": "ExcalidrawDraw",
-          "description": "Write an Excalidraw drawing file in the project. path: project-relative file path, content: file text.",
+          "description": "Write an Excalidraw drawing file. Use inside an openui-lang fence: root = Stack([ExcalidrawDraw(path, content)]).",
           "args": ["path", "content"],
           "entry": "block/index.html",
           "answers": true
