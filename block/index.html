@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Excalidraw Draw</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: var(--oc-font, inherit);
+        font-size: 13px;
+        color: var(--oc-fg, #1b1b1f);
+        background: var(--oc-bg, transparent);
+      }
+      .oc-bridge {
+        padding: 10px 12px;
+        display: grid;
+        gap: 6px;
+        line-height: 1.45;
+      }
+      .oc-bridge-title {
+        margin: 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .oc-bridge-meta,
+      .oc-bridge-status {
+        margin: 0;
+        color: var(--oc-muted, #666);
+        overflow-wrap: anywhere;
+      }
+      .oc-bridge-error {
+        color: var(--oc-error-text, #b3261e);
+      }
+      .oc-bridge-apply {
+        justify-self: start;
+        padding: 6px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--oc-border, #ccc);
+        background: var(--oc-primary, #6965f0);
+        color: var(--oc-primary-fg, #fff);
+        cursor: pointer;
+        font: inherit;
+      }
+      .oc-bridge-apply:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="main.js"></script>
+  </body>
+</html>

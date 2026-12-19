@@ -1,6 +1,6 @@
 {
   "name": "openchamber-excalidraw",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Draw in .excalidraw and Obsidian .excalidraw.md files right in OpenChamber's Files view",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
   "openchamber": {
     "apiVersion": 1,
     "engines": {
-      "openchamber": ">=2.0.4"
+      "openchamber": ">=2.7.0"
     },
     "contributes": {
       "panel": {
@@ -16,6 +16,7 @@
         "name": "Excalidraw",
         "icon": "icon.svg"
       },
+      "capabilities": ["files"],
       "fileEditors": [
         {
           "id": "canvas",
@@ -25,6 +26,15 @@
             "*.excalidraw.md"
           ],
           "entry": "editor/index.html"
+        }
+      ],
+      "blocks": [
+        {
+          "name": "ExcalidrawDraw",
+          "description": "Write an Excalidraw drawing file in the project. path: project-relative file path, content: file text.",
+          "args": ["path", "content"],
+          "entry": "block/index.html",
+          "answers": true
         }
       ]
     }
