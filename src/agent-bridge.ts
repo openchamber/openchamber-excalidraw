@@ -9,12 +9,13 @@ export type BridgeCall =
   | { kind: 'error'; error: string };
 
 export const bridgePathError = (path: unknown): string | null => {
-  if (typeof path !== 'string' || path.trim() === '') return 'path must be a non-empty project-relative file path.';
-  if (path.startsWith('/') || path.startsWith('\\') || WINDOWS_PATH.test(path)) {
+  const trimmed = typeof path === 'string' ? path.trim() : path;
+  if (typeof trimmed !== 'string' || trimmed === '') return 'path must be a non-empty project-relative file path.';
+  if (trimmed.startsWith('/') || trimmed.startsWith('\\') || WINDOWS_PATH.test(trimmed)) {
     return 'path must stay inside the open project: no leading /, ~, drive letters, colons or backslashes.';
   }
-  if (PARENT_SEGMENT.test(path)) return 'path must not contain a ".." segment.';
-  if (!BRIDGE_FILE.test(path)) return 'path must end in .excalidraw or .excalidraw.md.';
+  if (PARENT_SEGMENT.test(trimmed)) return 'path must not contain a ".." segment.';
+  if (!BRIDGE_FILE.test(trimmed)) return 'path must end in .excalidraw or .excalidraw.md.';
   return null;
 };
 
@@ -27,9 +28,10 @@ export const bridgeContentError = (content: unknown): string | null => {
 };
 
 export const evaluateBridgeCall = (args: Record<string, unknown>): BridgeCall => {
-  const pathError = bridgePathError(args.path);
+  const path = typeof args.path === 'string' ? args.path.trim() : args.path;
+  const pathError = bridgePathError(path);
   if (pathError) return { kind: 'error', error: pathError };
   const contentError = bridgeContentError(args.content);
   if (contentError) return { kind: 'error', error: contentError };
-  return { kind: 'ok', path: args.path as string, content: args.content as string };
+  return { kind: 'ok', path: path as string, content: args.content as string };
 };

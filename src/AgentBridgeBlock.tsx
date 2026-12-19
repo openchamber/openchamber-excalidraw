@@ -1,5 +1,5 @@
 import React from 'react';
-import { connectHost, type HostClient } from '@openchamber/sdk';
+import { type HostClient } from '@openchamber/sdk';
 
 import { evaluateBridgeCall } from './agent-bridge';
 
@@ -9,15 +9,22 @@ type BridgePhase =
   | { state: 'written'; message: string }
   | { state: 'failed'; message: string };
 
-export const applyBridgeCall = async (host: HostClient, args: Record<string, unknown>): Promise<string> => {
+type ResolvedPhase = { state: 'written'; message: string } | { state: 'failed'; message: string };
+
+export type BridgeOutcome = {
+  ok: boolean;
+  message: string;
+};
+
+export const applyBridgeCall = async (host: HostClient, args: Record<string, unknown>): Promise<BridgeOutcome> => {
   const call = evaluateBridgeCall(args);
-  if (call.kind === 'error') return `Refused: ${call.error}`;
+  if (call.kind === 'error') return { ok: false, message: `Refused: ${call.error}` };
   try {
     await host.writeFile(call.path, call.content);
-    return `Written to ${call.path}. An open editor reloads with the new drawing.`;
+    return { ok: true, message: `Written to ${call.path}. An open editor reloads with the new drawing.` };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return `The host refused the write: ${message}`;
+    return { ok: false, message: `The host refused the write: ${message}` };
   }
 };
 
@@ -27,13 +34,22 @@ export const AgentBridgeBlock: React.FC<AgentBridgeBlockProps> = ({ host }) => {
   const [call, setCall] = React.useState<{ name: string; args: Record<string, string>; answered: string | null } | null>(null);
   const [phase, setPhase] = React.useState<BridgePhase>({ state: 'idle' });
 
-  React.useEffect(() => host.onBlock((next) => setCall({ name: next.name, args: next.args, answered: next.answered })), [host]);
+  React.useEffect(
+    () =>
+      host.onBlock((next) => {
+        setCall({ name: next.name, args: next.args, answered: next.answered });
+        setPhase({ state: 'idle' });
+      }),
+    [host],
+  );
 
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const resize = () => { void host.setHeight(Math.max(64, root.getBoundingClientRect().height)); };
+    const resize = () => {
+      void host.setHeight(Math.max(64, root.getBoundingClientRect().height));
+    };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(root);
@@ -44,17 +60,12 @@ export const AgentBridgeBlock: React.FC<AgentBridgeBlockProps> = ({ host }) => {
   const content = call ? String(call.args.content ?? '') : '';
   const applied = phase.state === 'written' || phase.state === 'failed';
 
-  const apply = React.useCallback(async () => {
-    if (!call) return;
+  const apply = React.useCallback(async (): Promise<ResolvedPhase | null> => {
+    if (!call || phase.state === 'writing' || applied) return null;
     setPhase({ state: 'writing' });
-    const message = await applyBridgeCall(host, call.args);
-    setPhase(message.startsWith('Written') ? { state: 'written', message } : { state: 'failed', message });
-  }, [call, host]);
-
-  const answer = React.useCallback(() => {
-    if (!call || phase.state !== 'written' && phase.state !== 'failed') return;
-    void host.answerBlock(phase.message);
-  }, [call, host, phase]);
+    const outcome = await applyBridgeCall(host, call.args);
+    return outcome.ok ? { state: 'written', message: outcome.message } : { state: 'failed', message: outcome.message };
+  }, [applied, call, host, phase]);
 
   return (
     <div ref={rootRef} className="oc-bridge">
@@ -65,7 +76,18 @@ export const AgentBridgeBlock: React.FC<AgentBridgeBlockProps> = ({ host }) => {
       {phase.state === 'failed' && <p className="oc-bridge-status oc-bridge-error">{phase.message}</p>}
       {call?.answered && <p className="oc-bridge-status">Answered: {call.answered}</p>}
       {!call?.answered && (
-        <button type="button" className="oc-bridge-apply" disabled={phase.state === 'writing' || applied} onClick={() => void apply().then(answer)}>
+        <button
+          type="button"
+          className="oc-bridge-apply"
+          disabled={phase.state === 'writing' || applied}
+          onClick={() =>
+            void apply().then((next) => {
+              if (!next) return;
+              setPhase(next);
+              void host.answerBlock(next.message);
+            })
+          }
+        >
           Write drawing
         </button>
       )}

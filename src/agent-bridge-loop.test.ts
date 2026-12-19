@@ -62,6 +62,9 @@ const fakeHost = (): FakeHost => {
   const parent = {
     postMessage: (message: PostedMessage) => {
       posted.push({ type: message.type, id: message.id, payload: message.payload });
+      if (message.type === 'resize' && message.id) {
+        setTimeout(() => fromHost(resultMessage(message.id ?? '', {})), 0);
+      }
     },
   };
   const target = {
@@ -113,6 +116,15 @@ const resultMessage = (id: string, payload: Record<string, unknown>) => ({
   payload,
 });
 
+const waitForPosted = async (host: FakeHost, type: string): Promise<PostedMessage> => {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const message = host.posted.find((posted) => posted.type === type);
+    if (message) return message;
+    await Bun.sleep(10);
+  }
+  throw new Error(`No ${type} message was posted.`);
+};
+
 describe('agent write reaching the editor', () => {
   test('a block call becomes a host file-write, and the written scene mounts as a new document', async () => {
     const host = fakeHost();
@@ -122,7 +134,10 @@ describe('agent write reaching the editor', () => {
     const write = host.posted.find((message) => message.type === 'file-write');
     expect(write?.payload).toEqual({ path: 'docs/board.excalidraw', content: scene });
     host.fromHost(resultMessage(write?.id ?? '', { written: true }));
-    expect(await written).toContain('Written to docs/board.excalidraw');
+    expect(await written).toEqual({
+      ok: true,
+      message: 'Written to docs/board.excalidraw. An open editor reloads with the new drawing.',
+    });
 
     const opened: { value: { path: string; content: string } | null } = { value: null };
     host.client.onFileOpen((file) => {
@@ -144,9 +159,21 @@ describe('agent write reaching the editor', () => {
   test('a call the validator refuses never reaches the host', async () => {
     const host = fakeHost();
     host.fromHost(readyMessage({ name: 'ExcalidrawDraw', args: { path: '/etc/board.excalidraw', content: scene }, answered: null }));
-    const message = await applyBridgeCall(host.client, { path: '/etc/board.excalidraw', content: scene });
-    expect(message).toContain('Refused');
+    const outcome = await applyBridgeCall(host.client, { path: '/etc/board.excalidraw', content: scene });
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain('Refused');
     expect(host.posted.some((posted) => posted.type === 'file-write')).toBe(false);
+    host.dispose();
+  });
+
+  test('surrounding whitespace on the path does not block the write', async () => {
+    const host = fakeHost();
+    host.fromHost(readyMessage({ name: 'ExcalidrawDraw', args: { path: '  board.excalidraw  ', content: scene }, answered: null }));
+    const outcome = applyBridgeCall(host.client, { path: '  board.excalidraw  ', content: scene });
+    const write = await waitForPosted(host, 'file-write');
+    expect(write.payload).toEqual({ path: 'board.excalidraw', content: scene });
+    host.fromHost(resultMessage(write.id ?? '', { written: true }));
+    expect(await outcome).toEqual({ ok: true, message: 'Written to board.excalidraw. An open editor reloads with the new drawing.' });
     host.dispose();
   });
 
@@ -159,6 +186,41 @@ describe('agent write reaching the editor', () => {
     expect(answerMessage?.payload).toEqual({ text: 'Written to board.excalidraw.' });
     host.fromHost(resultMessage(answerMessage?.id ?? '', {}));
     await answer;
+    host.dispose();
+  });
+});
+
+describe('agent bridge block component', () => {
+  test('a rendered button writes on click and answers the agent with the result', async () => {
+    const host = fakeHost();
+    host.fromHost(readyMessage({ name: 'ExcalidrawDraw', args: { path: 'board.excalidraw', content: scene }, answered: null }));
+
+    const React = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    const { AgentBridgeBlock } = await import('./AgentBridgeBlock');
+    const mounted = document.createElement('div');
+    document.body.appendChild(mounted);
+    const root = createRoot(mounted);
+    root.render(React.createElement(AgentBridgeBlock, { host: host.client }));
+    await Bun.sleep(20);
+
+    const button = document.querySelector('.oc-bridge-apply') as HTMLButtonElement | null;
+    expect(button).not.toBeNull();
+    expect(button?.disabled).toBe(false);
+    expect(host.posted.some((posted) => posted.type === 'file-write')).toBe(false);
+
+    button?.click();
+    const write = await waitForPosted(host, 'file-write');
+    expect(write.payload).toEqual({ path: 'board.excalidraw', content: scene });
+    host.fromHost(resultMessage(write.id ?? '', { written: true }));
+
+    const answer = await waitForPosted(host, 'block-answer');
+    expect(answer.payload).toEqual({
+      text: 'Written to board.excalidraw. An open editor reloads with the new drawing.',
+    });
+    host.fromHost(resultMessage(answer.id ?? '', {}));
+    root.unmount();
+    mounted.remove();
     host.dispose();
   });
 });

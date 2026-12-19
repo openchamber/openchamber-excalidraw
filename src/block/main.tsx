@@ -9,5 +9,5 @@ const container = document.getElementById('root');
 if (!container) throw new Error('Missing #root');
 
 const host = connectHost();
-host.onReady((context: { theme: { mode: 'light' | 'dark' } }) => applyHostReady(context as never, document.documentElement));
+host.onReady((context) => applyHostReady(context, document.documentElement));
 createRoot(container).render(<AgentBridgeBlock host={host} />);
