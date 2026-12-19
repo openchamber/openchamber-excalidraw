@@ -10,13 +10,15 @@ Agents can read and update a drawing that is open on screen, with no helper proc
 
 **Writing.** An agent edits the `.excalidraw` file like any other file. When the canvas is open, OpenChamber hands the editor the changed file and it reloads with the new drawing; if the drawing is not open, the change is simply on disk for the next open.
 
-For larger drawings, or to confirm the write landed, the agent can instead write an `ExcalidrawDraw` block in its reply:
+For larger drawings, or to confirm the write landed, the agent can instead write an `ExcalidrawDraw` block in its reply. The block is an openui-lang Item: it only renders when the call sits inside `root = Stack([...])` in a fenced `openui-lang` block. A bare `ExcalidrawDraw(...)` line is rejected by the parser before the extension ever sees it, which does not mean the extension is broken. Wrap the call, and prefer single-quoted strings for `content` so scene JSON needs no escaping:
 
 ~~~
-ExcalidrawDraw(path: "docs/board.excalidraw", content: "{ …scene JSON or Obsidian drawing… }")
+```openui-lang
+root = Stack([ExcalidrawDraw('docs/board.excalidraw', '{"type":"excalidraw","elements":[]}')])
+```
 ~~~
 
-The block shows the path and size and a **Write drawing** button. The click writes the file through OpenChamber (atomic, inside the open project), the open editor picks the change up live, and the block answers the agent with the result. The extension refuses any path outside the project, any file that is not `.excalidraw` or `.excalidraw.md`, and any content that would not open as a drawing, before it ever writes. Block arguments are capped at 16 000 characters, so bigger scenes go through the file edit above.
+The block shows the path and size and a **Write drawing** button. The click writes the file through OpenChamber (atomic, inside the open project), the open editor picks the change up live, and the block answers the agent with the result. The answer only reaches the agent from a real user click: the host refuses `answerBlock` without user activation, so an automated or synthetic click may write the file but sends no answer. The extension refuses any path outside the project, any file that is not `.excalidraw` or `.excalidraw.md`, and any content that would not open as a drawing, before it ever writes. Block arguments are capped at 16 000 characters, so bigger scenes go through the file edit above.
 
 **Reading.** Everything the canvas saves reaches the file on disk, so the agent reads the file back with its ordinary file tools.
 
