@@ -202,9 +202,14 @@ describe('agent bridge block component', () => {
     document.body.appendChild(mounted);
     const root = createRoot(mounted);
     root.render(React.createElement(AgentBridgeBlock, { host: host.client }));
-    await Bun.sleep(20);
 
-    const button = document.querySelector('.oc-bridge-apply') as HTMLButtonElement | null;
+    let button: HTMLButtonElement | null = null;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const title = document.querySelector('.oc-bridge-title')?.textContent ?? '';
+      button = document.querySelector('.oc-bridge-apply');
+      if (button && title.includes('board.excalidraw')) break;
+      await Bun.sleep(10);
+    }
     expect(button).not.toBeNull();
     expect(button?.disabled).toBe(false);
     expect(host.posted.some((posted) => posted.type === 'file-write')).toBe(false);
